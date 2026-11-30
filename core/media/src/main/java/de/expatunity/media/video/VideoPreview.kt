@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +39,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
@@ -81,6 +83,7 @@ private fun VideoPlayer(
     }
 
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    val speed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
 
     if (fullscreen) {
         Dialog(
@@ -99,6 +102,8 @@ private fun VideoPlayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black),
+                speed = speed,
+                onSpeedSelected = viewModel::setPlaybackSpeed,
             )
         }
     } else {
@@ -107,17 +112,20 @@ private fun VideoPlayer(
             isFullscreen = false,
             onToggleFullscreen = { fullscreen = true },
             modifier = Modifier.fillMaxSize(),
+            speed = speed,
+            onSpeedSelected = viewModel::setPlaybackSpeed,
         )
     }
 
 }
 
-@OptIn(ExperimentalApi::class)
 @Composable
 private fun PlayerContent(
     player: Player,
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
+    speed: Float,
+    onSpeedSelected: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showControls by remember { mutableStateOf(true) }
@@ -130,8 +138,8 @@ private fun PlayerContent(
                 .clickable { showControls = !showControls },
         )
         if (showControls) {
-            IconButton(
-                onClick = onToggleFullscreen,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .then(
@@ -139,15 +147,8 @@ private fun PlayerContent(
                         else Modifier
                     ),
             ) {
-                Icon(
-                    painter = painterResource(
-                        if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen
-                    ),
-                    contentDescription = stringResource(
-                        if (isFullscreen) R.string.exit_fullscreen else R.string.fullscreen
-                    ),
-                    tint = Color.White,
-                )
+                PlaybackSpeedButton(speed = speed, onSpeedSelected = onSpeedSelected)
+                FullscreenButton(isFullscreen = isFullscreen, onToggle = onToggleFullscreen)
             }
         }
     }
