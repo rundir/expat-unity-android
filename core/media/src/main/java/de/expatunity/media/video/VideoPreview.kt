@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -41,7 +40,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
-import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import de.expatunity.core.media.R
 import androidx.media3.ui.compose.material3.Player as MediaPlayer
@@ -84,6 +82,7 @@ private fun VideoPlayer(
 
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val speed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
+    val qualities by viewModel.qualities.collectAsStateWithLifecycle()
 
     if (fullscreen) {
         Dialog(
@@ -99,11 +98,13 @@ private fun VideoPlayer(
                 player = viewModel.player,
                 isFullscreen = true,
                 onToggleFullscreen = { fullscreen = false },
+                speed = speed,
+                onSpeedSelected = viewModel::setPlaybackSpeed,
+                qualities = qualities,
+                onQualitySelected = viewModel::selectQuality,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black),
-                speed = speed,
-                onSpeedSelected = viewModel::setPlaybackSpeed,
             )
         }
     } else {
@@ -111,9 +112,11 @@ private fun VideoPlayer(
             player = viewModel.player,
             isFullscreen = false,
             onToggleFullscreen = { fullscreen = true },
-            modifier = Modifier.fillMaxSize(),
             speed = speed,
             onSpeedSelected = viewModel::setPlaybackSpeed,
+            qualities = qualities,
+            onQualitySelected = viewModel::selectQuality,
+            modifier = Modifier.fillMaxSize(),
         )
     }
 
@@ -126,6 +129,8 @@ private fun PlayerContent(
     onToggleFullscreen: () -> Unit,
     speed: Float,
     onSpeedSelected: (Float) -> Unit,
+    qualities: List<QualityOption>,
+    onQualitySelected: (QualityOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showControls by remember { mutableStateOf(true) }
@@ -147,6 +152,10 @@ private fun PlayerContent(
                         else Modifier
                     ),
             ) {
+                QualityButton(
+                    options = qualities,
+                    onQualitySelected = onQualitySelected
+                )
                 PlaybackSpeedButton(speed = speed, onSpeedSelected = onSpeedSelected)
                 FullscreenButton(isFullscreen = isFullscreen, onToggle = onToggleFullscreen)
             }
