@@ -1,6 +1,7 @@
 package de.expatunity.media.video
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
@@ -10,10 +11,14 @@ import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.expatunity.media.di.MediaItemFactory
 import de.expatunity.media.di.PlayerFactory
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 
 // TODO: migrate to rememberTrackSelectionState after media3 1.12 stable
@@ -39,6 +44,12 @@ class VideoPlayerViewModel @Inject constructor(
     private val _subtitles = MutableStateFlow<List<SubtitleOption>>(emptyList())
     val subtitles: StateFlow<List<SubtitleOption>> = _subtitles.asStateFlow()
 
+    private val _controlsVisible = MutableStateFlow(true)
+    val controlsVisible: StateFlow<Boolean> = _controlsVisible.asStateFlow()
+    private var hideJob: Job? = null
+    private var controlsHeld = false
+    private var isPlaying = false
+
     private val trackListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.containsAny(
@@ -53,8 +64,16 @@ class VideoPlayerViewModel @Inject constructor(
         }
     }
 
+    private val playingListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            this@VideoPlayerViewModel.isPlaying = isPlaying
+            showControls()
+        }
+    }
+
     init {
         player.addListener(trackListener)
+        player.addListener(playingListener)
     }
 
     fun load(url: String) {
@@ -66,6 +85,7 @@ class VideoPlayerViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        player.removeListener(playingListener)
         player.removeListener(trackListener)
         player.release()
     }
@@ -167,7 +187,33 @@ class VideoPlayerViewModel @Inject constructor(
             .filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
             .flatMap { g -> (0 until g.length).filter(g::isTrackSupported).map { g to it } }
 
+    fun onPlayerTap() {
+        if (_controlsVisible.value) hideControls() else showControls()
+    }
+    fun showControls() {
+        _controlsVisible.value = true
+        scheduleHide()
+    }
+    fun holdControls(hold: Boolean) {
+        controlsHeld = hold
+        if (hold) hideJob?.cancel() else scheduleHide()
+    }
+    private fun hideControls() {
+        hideJob?.cancel()
+        _controlsVisible.value = false
+    }
+    private fun scheduleHide() {
+        hideJob?.cancel()
+        if (!isPlaying || controlsHeld) return
+        hideJob = viewModelScope.launch {
+            delay(CONTROLS_HIDE_DELAY_MS.milliseconds)
+            _controlsVisible.value = false
+        }
+    }
+
     companion object {
         val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+        const val CONTROLS_HIDE_DELAY_MS = 2_000L
     }
+
 }

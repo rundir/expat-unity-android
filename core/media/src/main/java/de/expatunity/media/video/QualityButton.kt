@@ -7,6 +7,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,10 +22,13 @@ fun QualityButton(
     options: List<QualityOption>,
     onQualitySelected: (QualityOption) -> Unit,
     modifier: Modifier = Modifier,
-) {
+    onMenuToggle: (Boolean) -> Unit = {},
+    ) {
     if (options.size < 2) return
     val selected = options.firstOrNull { it.isSelected } ?: options.first()
     var expanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(expanded) { onMenuToggle(expanded) }
 
     Box(modifier) {
         TextButton(onClick = { expanded = true }) {

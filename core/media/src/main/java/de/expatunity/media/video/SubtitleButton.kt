@@ -9,6 +9,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,9 +24,13 @@ fun SubtitleButton(
     options: List<SubtitleOption>,
     onSubtitleSelected: (SubtitleOption) -> Unit,
     modifier: Modifier = Modifier,
+    onMenuToggle: (Boolean) -> Unit = {},
 ) {
     if (options.size < 2) return
     var expanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(expanded) { onMenuToggle(expanded) }
+
     Box(modifier) {
         IconButton(onClick = { expanded = true }) {
             Icon(painterResource(R.drawable.ic_subtitles), contentDescription = "Subtitles", tint = Color.White)

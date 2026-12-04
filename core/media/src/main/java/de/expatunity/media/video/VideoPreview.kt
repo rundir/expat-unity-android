@@ -3,8 +3,12 @@ package de.expatunity.media.video
 import android.content.pm.ActivityInfo
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -84,6 +88,7 @@ private fun VideoPlayer(
     val speed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
     val qualities by viewModel.qualities.collectAsStateWithLifecycle()
     val subtitleOptions by viewModel.subtitles.collectAsStateWithLifecycle()
+    val controlsVisible by viewModel.controlsVisible.collectAsStateWithLifecycle()
 
     if (fullscreen) {
         Dialog(
@@ -105,6 +110,9 @@ private fun VideoPlayer(
                 onQualitySelected = viewModel::selectQuality,
                 subtitleOptions = subtitleOptions,
                 onSubtitleSelected = viewModel::selectSubtitle,
+                controlsVisible = controlsVisible,
+                onPlayerTap = viewModel::onPlayerTap,
+                onMenuToggle = viewModel::holdControls,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black),
@@ -121,6 +129,9 @@ private fun VideoPlayer(
             onQualitySelected = viewModel::selectQuality,
             subtitleOptions = subtitleOptions,
             onSubtitleSelected = viewModel::selectSubtitle,
+            controlsVisible = controlsVisible,
+            onPlayerTap = viewModel::onPlayerTap,
+            onMenuToggle = viewModel::holdControls,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -138,38 +149,38 @@ private fun PlayerContent(
     onQualitySelected: (QualityOption) -> Unit,
     subtitleOptions: List<SubtitleOption>,
     onSubtitleSelected: (SubtitleOption) -> Unit,
+    controlsVisible: Boolean,
+    onPlayerTap: () -> Unit,
+    onMenuToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showControls by remember { mutableStateOf(true) }
-    Box(modifier) {
+    Box(
+        modifier = modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onPlayerTap,
+        ),
+    ) {
         MediaPlayer(
             player = player,
-            showControls = showControls,
+            showControls = controlsVisible,
             modifier = Modifier
-                .fillMaxSize()
-                .clickable { showControls = !showControls },
+                .fillMaxSize(),
         )
         PlayerSubtitles(player, Modifier.matchParentSize())
-        if (showControls) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .then(
-                        if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
-                        else Modifier
-                    ),
-            ) {
-                SubtitleButton(
-                    options = subtitleOptions,
-                    onSubtitleSelected = onSubtitleSelected
-                )
-                QualityButton(
-                    options = qualities,
-                    onQualitySelected = onQualitySelected
-                )
-                PlaybackSpeedButton(speed = speed, onSpeedSelected = onSpeedSelected)
-                FullscreenButton(isFullscreen = isFullscreen, onToggle = onToggleFullscreen)
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .then(if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SubtitleButton(subtitleOptions, onSubtitleSelected, onMenuToggle = onMenuToggle)
+                QualityButton(qualities, onQualitySelected, onMenuToggle = onMenuToggle)
+                PlaybackSpeedButton(speed, onSpeedSelected, onMenuToggle = onMenuToggle)
+                FullscreenButton(isFullscreen, onToggleFullscreen)
             }
         }
     }
