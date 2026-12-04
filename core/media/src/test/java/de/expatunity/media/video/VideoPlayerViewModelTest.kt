@@ -169,6 +169,81 @@ class VideoPlayerViewModelTest {
         assertTrue(q.first { it.height == 720 }.isSelected)
     }
 
+    @Test
+    fun `no subtitles when there are no text tracks`() {
+        emitTracks(videoGroup(720, 1080))
+
+        assertTrue(viewModel.subtitles.value.isEmpty())
+    }
+
+    @Test
+    fun `subtitles list starts with Off and then lists text tracks`() {
+        emitTracks(textGroup("t1", label = "English"), textGroup("t2", label = "Deutsch", language = "de"))
+
+        val options = viewModel.subtitles.value
+        assertEquals(listOf("Off", "English", "Deutsch"), options.map { it.label })
+        assertTrue(options.first().isOff)
+    }
+
+    @Test
+    fun `Off is selected when text track type is disabled`() {
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
+
+        emitTracks(textGroup("t1", label = "English"))
+
+        val options = viewModel.subtitles.value
+        assertTrue(options.first().isSelected)
+        assertTrue(options.drop(1).none { it.isSelected })
+    }
+
+    @Test
+    fun `active text track is marked selected instead of Off`() {
+        emitTracks(textGroup("t1", label = "English", selected = true))
+
+        val options = viewModel.subtitles.value
+        assertFalse(options.first().isSelected)
+        assertTrue(options[1].isSelected)
+    }
+
+    @Test
+    fun `CEA-608 track gets a CC suffix`() {
+        emitTracks(textGroup("t1", label = "English", mimeType = MimeTypes.APPLICATION_CEA608))
+
+        assertEquals("English (CC)", viewModel.subtitles.value[1].label)
+    }
+
+    @Test
+    fun `track without label falls back to language`() {
+        emitTracks(textGroup("t1", label = null, language = "fr"))
+
+        assertEquals("fr", viewModel.subtitles.value[1].label)
+    }
+
+    @Test
+    fun `selecting Off disables text tracks`() {
+        emitTracks(textGroup("t1", label = "English", selected = true))
+
+        viewModel.selectSubtitle(viewModel.subtitles.value.first())
+
+        assertTrue(C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes)
+    }
+
+    @Test
+    fun `selecting a track enables text and overrides to that track`() {
+        emitTracks(textGroup("t1", label = "English"), textGroup("t2", label = "Deutsch", language = "de"))
+
+        viewModel.selectSubtitle(viewModel.subtitles.value[2])
+
+        val params = player.trackSelectionParameters
+        assertFalse(C.TRACK_TYPE_TEXT in params.disabledTrackTypes)
+        val override = params.overrides.values.single()
+        assertEquals("t2", override.mediaTrackGroup.id)
+        assertEquals(listOf(0), override.trackIndices)
+    }
+
     // ---------- helpers ----------
     private fun videoGroup(
         vararg heights: Int,
@@ -189,6 +264,26 @@ class VideoPlayerViewModelTest {
     private fun emitTracks(vararg groups: Tracks.Group, event: Int = Player.EVENT_TRACKS_CHANGED) {
         every { player.currentTracks } returns Tracks(groups.toList())
         listener.captured.onEvents(player, Player.Events(FlagSet.Builder().add(event).build()))
+    }
+
+    private fun textGroup(
+        id: String,
+        label: String? = null,
+        language: String? = "en",
+        mimeType: String = MimeTypes.TEXT_VTT,
+        selected: Boolean = false,
+    ): Tracks.Group {
+        val format = Format.Builder()
+            .setLabel(label)
+            .setLanguage(language)
+            .setSampleMimeType(mimeType)
+            .build()
+        return Tracks.Group(
+            TrackGroup(id, format),
+            false,
+            intArrayOf(C.FORMAT_HANDLED),
+            booleanArrayOf(selected),
+        )
     }
 
 }

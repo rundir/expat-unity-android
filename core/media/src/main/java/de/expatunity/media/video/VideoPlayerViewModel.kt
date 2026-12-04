@@ -2,6 +2,7 @@ package de.expatunity.media.video
 
 import androidx.lifecycle.ViewModel
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
@@ -35,19 +36,25 @@ class VideoPlayerViewModel @Inject constructor(
     private val _qualities = MutableStateFlow<List<QualityOption>>(emptyList())
     val qualities: StateFlow<List<QualityOption>> = _qualities.asStateFlow()
 
-    private val qualityListener = object : Player.Listener {
+    private val _subtitles = MutableStateFlow<List<SubtitleOption>>(emptyList())
+    val subtitles: StateFlow<List<SubtitleOption>> = _subtitles.asStateFlow()
+
+    private val trackListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.containsAny(
                     Player.EVENT_TRACKS_CHANGED,
                     Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED,
                     Player.EVENT_AVAILABLE_COMMANDS_CHANGED,
                 )
-            ) updateQualities()
+            ) {
+                updateQualities()
+                updateSubtitles()
+            }
         }
     }
 
     init {
-        player.addListener(qualityListener)
+        player.addListener(trackListener)
     }
 
     fun load(url: String) {
@@ -59,7 +66,7 @@ class VideoPlayerViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        player.removeListener(qualityListener)
+        player.removeListener(trackListener)
         player.release()
     }
 
@@ -113,6 +120,51 @@ class VideoPlayerViewModel @Inject constructor(
     private fun videoTracks(): List<Pair<Tracks.Group, Int>> =
         player.currentTracks.groups
             .filter { it.type == C.TRACK_TYPE_VIDEO && it.isSupported }
+            .flatMap { g -> (0 until g.length).filter(g::isTrackSupported).map { g to it } }
+
+    private fun updateSubtitles() {
+        if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) {
+            _subtitles.value = emptyList()
+            return
+        }
+        val disabled = C.TRACK_TYPE_TEXT in player.trackSelectionParameters.disabledTrackTypes
+        val options = textTracks()
+            .map { (group, i) ->
+                val format = group.getTrackFormat(i)
+                val name = format.label ?: format.language ?: "Unknown"
+                val isCc = format.sampleMimeType == MimeTypes.APPLICATION_CEA608
+                SubtitleOption(
+                    id = "${group.mediaTrackGroup.id}:$i",
+                    label = if (isCc) "$name (CC)" else name,
+                    isSelected = !disabled && group.isTrackSelected(i),
+                )
+            }
+        if (options.isEmpty()) {
+            _subtitles.value = emptyList()
+            return
+        }
+        val anySelected = options.any { it.isSelected }
+        _subtitles.value = listOf(SubtitleOption(null, "Off", isSelected = !anySelected)) + options
+    }
+
+    fun selectSubtitle(option: SubtitleOption) {
+        val builder = player.trackSelectionParameters.buildUpon()
+        if (option.isOff) {
+            builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            val (group, i) = textTracks()
+                .firstOrNull { (g, i) -> "${g.mediaTrackGroup.id}:$i" == option.id } ?: return
+            builder
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+        }
+        player.trackSelectionParameters = builder.build()
+
+    }
+
+    private fun textTracks(): List<Pair<Tracks.Group, Int>> =
+        player.currentTracks.groups
+            .filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
             .flatMap { g -> (0 until g.length).filter(g::isTrackSupported).map { g to it } }
 
     companion object {

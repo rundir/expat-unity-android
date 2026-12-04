@@ -83,6 +83,7 @@ private fun VideoPlayer(
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val speed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
     val qualities by viewModel.qualities.collectAsStateWithLifecycle()
+    val subtitleOptions by viewModel.subtitles.collectAsStateWithLifecycle()
 
     if (fullscreen) {
         Dialog(
@@ -102,6 +103,8 @@ private fun VideoPlayer(
                 onSpeedSelected = viewModel::setPlaybackSpeed,
                 qualities = qualities,
                 onQualitySelected = viewModel::selectQuality,
+                subtitleOptions = subtitleOptions,
+                onSubtitleSelected = viewModel::selectSubtitle,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black),
@@ -116,6 +119,8 @@ private fun VideoPlayer(
             onSpeedSelected = viewModel::setPlaybackSpeed,
             qualities = qualities,
             onQualitySelected = viewModel::selectQuality,
+            subtitleOptions = subtitleOptions,
+            onSubtitleSelected = viewModel::selectSubtitle,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -131,6 +136,8 @@ private fun PlayerContent(
     onSpeedSelected: (Float) -> Unit,
     qualities: List<QualityOption>,
     onQualitySelected: (QualityOption) -> Unit,
+    subtitleOptions: List<SubtitleOption>,
+    onSubtitleSelected: (SubtitleOption) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showControls by remember { mutableStateOf(true) }
@@ -142,6 +149,7 @@ private fun PlayerContent(
                 .fillMaxSize()
                 .clickable { showControls = !showControls },
         )
+        PlayerSubtitles(player, Modifier.matchParentSize())
         if (showControls) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -152,6 +160,10 @@ private fun PlayerContent(
                         else Modifier
                     ),
             ) {
+                SubtitleButton(
+                    options = subtitleOptions,
+                    onSubtitleSelected = onSubtitleSelected
+                )
                 QualityButton(
                     options = qualities,
                     onQualitySelected = onQualitySelected
